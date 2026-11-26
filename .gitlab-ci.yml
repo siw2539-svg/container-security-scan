@@ -1,0 +1,48 @@
+stages:
+  - build
+  - scan
+  - validate
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+
+build-image:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$IMAGE" .
+    - docker push "$IMAGE"
+
+trivy-scan:
+  stage: scan
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  variables:
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+  script:
+    # Full report (does not fail the job)
+    - trivy image --no-progress --severity HIGH,CRITICAL "$IMAGE"
+    # Gate: fail the pipeline on CRITICAL vulnerabilities that have a fix
+    - trivy image --no-progress --exit-code 1 --ignore-unfixed --severity CRITICAL "$IMAGE"
+
+trivy-config:
+  stage: scan
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    # Misconfiguration scan of Dockerfile and Kubernetes manifests
+    - trivy config --exit-code 0 --severity HIGH,CRITICAL .
+
+k8s-validate:
+  stage: validate
+  image:
+    name: ghcr.io/yannh/kubeconform:latest-alpine
+    entrypoint: [""]
+  script:
+    - kubeconform -strict -summary k8s/
