@@ -8,20 +8,20 @@ jobs:
       - name: Build image
         run: docker build -t container-security-scan:${{ github.sha }} .
       - name: Trivy image scan (report HIGH and CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: container-security-scan:${{ github.sha }}
           severity: HIGH,CRITICAL
           exit-code: "0"
       - name: Trivy gate (fail on fixable CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: container-security-scan:${{ github.sha }}
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Trivy config scan (Dockerfile + k8s manifests)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .
